@@ -1,0 +1,5 @@
+Hallazgo_ID,Area,Norma_Control,Descripcion,Severidad,Fecha_Compromiso,Estado,Responsable
+AUD-2026-11,Finanzas y Tesorería,SOX-404 / Pagos,Autorización manual de transferencias extraordinarias sin registro en bitácora,Alta,2026-12-24,Abierto,Jefe Tesorería
+AUD-2026-12,Logística y Bodega,ISO-9001 / Despachos,Guías de remisión emitidas sin firma de conformidad del transportista,Media,2027-01-15,En Proceso,Supervisor Despachos
+AUD-2026-13,Producción,ISO-14001 / Ambiental,Registro semanal de residuos industriales actualizado correctamente,Baja,2026-12-20,Cerrado,Coordinador EHS
+AUD-2026-14,Compras y Abastecimiento,Política Ética,Declaración anual de conflicto de interés pendiente en 2 compradores,Alta,2026-12-27,Abierto,Gerente Compras
