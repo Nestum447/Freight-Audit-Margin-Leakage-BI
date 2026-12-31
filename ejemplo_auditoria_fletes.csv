@@ -1,0 +1,5 @@
+Guia_ID,Fecha,Ruta,Transportista,Valor_Mercancia,Flete_Pactado,Flete_Facturado,Cargos_Extra,Motivo_Extra
+GUIA-811,2026-12-30,Occidente - Sonsonate,TransCargo Express,7800.00,290.00,290.00,0.00,Sin Novedad
+GUIA-812,2026-12-30,Oriente - San Miguel,Logística del Sur,9400.00,440.00,495.00,60.00,Tarifa Fuera de Contrato
+GUIA-813,2026-12-30,Norte - Santa Ana,Rápidos Logísticos,6100.00,310.00,310.00,80.00,Estadías / Demoras
+GUIA-814,2026-12-30,Central - San Salvador,TransCargo Express,11200.00,220.00,220.00,0.00,Sin Novedad

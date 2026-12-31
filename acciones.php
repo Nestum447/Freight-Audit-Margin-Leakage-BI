@@ -16,25 +16,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             fgetcsv($handle, 1000, $delimitador);
 
             if ($reemplazar) {
-                $pdo->exec("DELETE FROM hallazgos_auditoria");
+                $pdo->exec("DELETE FROM auditoria_fletes");
             }
 
-            $stmt = $pdo->prepare("INSERT INTO hallazgos_auditoria (hallazgo_id, area, norma_control, descripcion, severidad, fecha_compromiso, estado, responsable) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt = $pdo->prepare("INSERT INTO auditoria_fletes (guia_id, fecha, ruta, transportista, valor_mercancia, flete_pactado, flete_facturado, cargos_extra, motivo_extra, estado_reclamo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             $pdo->beginTransaction();
 
             while (($data = fgetcsv($handle, 1000, $delimitador)) !== false) {
                 if (count($data) >= 8 && !empty(trim($data[0]))) {
-                    $hid = trim($data[0]);
-                    $area = trim($data[1]);
-                    $norma = trim($data[2]);
-                    $desc = trim($data[3]);
-                    $sev = ucfirst(strtolower(trim($data[4])));
-                    if (!in_array($sev, ['Alta', 'Media', 'Baja'])) $sev = 'Media';
-                    $fecha = trim($data[5]);
-                    $estado = trim($data[6]);
-                    $resp = trim($data[7]);
+                    $guia = trim($data[0]);
+                    $fecha = trim($data[1]);
+                    $ruta = trim($data[2]);
+                    $transp = trim($data[3]);
+                    $valMerc = floatval(str_replace(['$', ','], '', $data[4]));
+                    $pactado = floatval(str_replace(['$', ','], '', $data[5]));
+                    $facturado = floatval(str_replace(['$', ','], '', $data[6]));
+                    $extra = floatval(str_replace(['$', ','], '', $data[7]));
+                    $motivo = isset($data[8]) && !empty(trim($data[8])) ? trim($data[8]) : (($facturado + $extra > $pactado) ? 'Desviación Tarifa' : 'Sin Novedad');
+                    $fuga = ($facturado + $extra) - $pactado;
+                    $estado = isset($data[9]) && !empty(trim($data[9])) ? trim($data[9]) : ($fuga > 0.01 ? 'Pendiente' : 'Conforme');
 
-                    $stmt->execute([$hid, $area, $norma, $desc, $sev, $fecha, $estado, $resp]);
+                    $stmt->execute([$guia, $fecha, $ruta, $transp, $valMerc, $pactado, $facturado, $extra, $motivo, $estado]);
                 }
             }
             $pdo->commit();
@@ -43,25 +45,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($accion === 'agregar_manual') {
-        $hid = trim($_POST['hallazgo_id'] ?? '');
-        $area = trim($_POST['area'] ?? '');
-        $norma = trim($_POST['norma_control'] ?? '');
-        $desc = trim($_POST['descripcion'] ?? '');
-        $sev = trim($_POST['severidad'] ?? 'Media');
-        $fecha = trim($_POST['fecha_compromiso'] ?? date('Y-m-d'));
-        $estado = trim($_POST['estado'] ?? 'Abierto');
-        $resp = trim($_POST['responsable'] ?? '');
+        $guia = trim($_POST['guia_id'] ?? '');
+        $fecha = trim($_POST['fecha'] ?? date('Y-m-d'));
+        $ruta = trim($_POST['ruta'] ?? '');
+        $transp = trim($_POST['transportista'] ?? '');
+        $valMerc = floatval($_POST['valor_mercancia'] ?? 0);
+        $pactado = floatval($_POST['flete_pactado'] ?? 0);
+        $facturado = floatval($_POST['flete_facturado'] ?? 0);
+        $extra = floatval($_POST['cargos_extra'] ?? 0);
+        $motivo = trim($_POST['motivo_extra'] ?? 'Sin Novedad');
 
-        if ($hid && $area && $desc) {
-            $stmt = $pdo->prepare("INSERT INTO hallazgos_auditoria (hallazgo_id, area, norma_control, descripcion, severidad, fecha_compromiso, estado, responsable) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$hid, $area, $norma, $desc, $sev, $fecha, $estado, $resp]);
+        $fuga = ($facturado + $extra) - $pactado;
+        $estado = $fuga > 0.01 ? 'Pendiente' : 'Conforme';
+
+        if ($guia && $ruta && $transp) {
+            $stmt = $pdo->prepare("INSERT INTO auditoria_fletes (guia_id, fecha, ruta, transportista, valor_mercancia, flete_pactado, flete_facturado, cargos_extra, motivo_extra, estado_reclamo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$guia, $fecha, $ruta, $transp, $valMerc, $pactado, $facturado, $extra, $motivo, $estado]);
         }
     }
 
-    if ($accion === 'cerrar_id') {
+    if ($accion === 'marcar_reclamo') {
         $id = intval($_POST['id'] ?? 0);
         if ($id > 0) {
-            $stmt = $pdo->prepare("UPDATE hallazgos_auditoria SET estado = 'Cerrado' WHERE id = ?");
+            $stmt = $pdo->prepare("UPDATE auditoria_fletes SET estado_reclamo = 'En Reclamo' WHERE id = ?");
             $stmt->execute([$id]);
         }
     }
@@ -69,39 +75,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($accion === 'eliminar_id') {
         $id = intval($_POST['id'] ?? 0);
         if ($id > 0) {
-            $stmt = $pdo->prepare("DELETE FROM hallazgos_auditoria WHERE id = ?");
+            $stmt = $pdo->prepare("DELETE FROM auditoria_fletes WHERE id = ?");
             $stmt->execute([$id]);
         }
     }
 
     if ($accion === 'restaurar_ejemplo') {
-        $pdo->exec("DELETE FROM hallazgos_auditoria");
-        @unlink(__DIR__ . '/governance_compliance.sqlite');
+        $pdo->exec("DELETE FROM auditoria_fletes");
+        @unlink(__DIR__ . '/freight_audit_bi.sqlite');
     }
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['accion'] ?? '') === 'exportar_csv') {
-    $rows = $pdo->query("SELECT * FROM hallazgos_auditoria ORDER BY fecha_compromiso ASC, id ASC")->fetchAll(PDO::FETCH_ASSOC);
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['accion'] ?? '') === 'exportar_reclamos') {
+    $rows = $pdo->query("SELECT * FROM auditoria_fletes ORDER BY fecha DESC, id DESC")->fetchAll(PDO::FETCH_ASSOC);
     header('Content-Type: text/csv; charset=utf-8');
-    header('Content-Disposition: attachment; filename=minuta_auditoria_compliance.csv');
+    header('Content-Disposition: attachment; filename=reporte_reclamo_fletes_auditoria.csv');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['Hallazgo_ID', 'Area', 'Norma_Control', 'Descripcion', 'Severidad', 'Fecha_Compromiso', 'Estado', 'Situacion_SLA', 'Responsable']);
+    fputcsv($out, ['Guia_ID', 'Fecha', 'Ruta', 'Transportista', 'Valor_Mercancia', 'Flete_Pactado', 'Flete_Facturado', 'Cargos_Extra', 'Total_Cobrado', 'Fuga_Sobrecosto', 'Motivo', 'Estado_Auditoria']);
 
-    $hoy = date('Y-m-d');
     foreach ($rows as $r) {
-        $vencido = ($r['estado'] !== 'Cerrado' && $r['fecha_compromiso'] < $hoy);
-        $sla = $r['estado'] === 'Cerrado' ? 'Remediado' : ($vencido ? 'Vencido' : 'En Plazo');
-        fputcsv($out, [
-            $r['hallazgo_id'],
-            $r['area'],
-            $r['norma_control'],
-            $r['descripcion'],
-            $r['severidad'],
-            $r['fecha_compromiso'],
-            $r['estado'],
-            $sla,
-            $r['responsable']
-        ]);
+        $totalCobrado = floatval($r['flete_facturado']) + floatval($r['cargos_extra']);
+        $fuga = $totalCobrado - floatval($r['flete_pactado']);
+        if ($fuga > 0.01) {
+            fputcsv($out, [
+                $r['guia_id'],
+                $r['fecha'],
+                $r['ruta'],
+                $r['transportista'],
+                $r['valor_mercancia'],
+                $r['flete_pactado'],
+                $r['flete_facturado'],
+                $r['cargos_extra'],
+                round($totalCobrado, 2),
+                round($fuga, 2),
+                $r['motivo_extra'],
+                $r['estado_reclamo']
+            ]);
+        }
     }
     fclose($out);
     exit;
